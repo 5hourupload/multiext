@@ -158,5 +158,58 @@ class TestValidation(unittest.TestCase):
         self.assertTrue(is_valid_multipart_suffix("file.log.txt", {r"\.log\.txt"}))
         self.assertTrue(is_valid_multipart_suffix("file.log", {r".*\.log"})) # More flexible regex
 
+    def test_is_valid_multipart_suffix_strict(self):
+        # Test strict mode with compound filenames
+        # Strict mode checks if filename ends with suffix, not just complete suffix after first dot
+        
+        # Test the main use case from the user
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}, strict=True))
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", {".cdx.json"}, strict=False))
+        
+        # More strict mode tests with multipart suffixes
+        self.assertTrue(is_valid_multipart_suffix("my.project.tar.gz", {".tar.gz"}, strict=True))
+        self.assertTrue(is_valid_multipart_suffix("my.project.tar.gz", ".tar.gz", strict=True))
+        self.assertTrue(is_valid_multipart_suffix("my.project.tar.gz", {".project.tar.gz"}, strict=False))  # In non-strict mode, full suffix matches
+        
+        # Strict mode with single-part suffixes
+        self.assertTrue(is_valid_multipart_suffix("my.project.json", {".json"}, strict=True))
+        self.assertTrue(is_valid_multipart_suffix("my.project.json", ".json", strict=True))
+        self.assertFalse(is_valid_multipart_suffix("my.project.json", {".json"}, strict=False))
+        
+        # Strict mode with case sensitivity
+        self.assertTrue(is_valid_multipart_suffix("my.project.CDX.JSON", {".cdx.json"}, strict=True, case_sensitive=False))
+        self.assertFalse(is_valid_multipart_suffix("my.project.CDX.JSON", {".cdx.json"}, strict=True, case_sensitive=True))
+        self.assertTrue(is_valid_multipart_suffix("my.project.CDX.JSON", {".CDX.JSON"}, strict=True, case_sensitive=True))
+        
+        # Strict mode with multiple valid suffixes
+        valid_suffixes = {".cdx.json", ".tar.gz", ".zip"}
+        self.assertTrue(is_valid_multipart_suffix("my.project.bom.cdx.json", valid_suffixes, strict=True))
+        self.assertTrue(is_valid_multipart_suffix("archive.backup.tar.gz", valid_suffixes, strict=True))
+        self.assertTrue(is_valid_multipart_suffix("data.backup.zip", valid_suffixes, strict=True))
+        self.assertFalse(is_valid_multipart_suffix("my.project.xml", valid_suffixes, strict=True))
+        
+        # Strict mode with Path objects
+        self.assertTrue(is_valid_multipart_suffix(Path("my.project.bom.cdx.json"), {".cdx.json"}, strict=True))
+        self.assertTrue(is_valid_multipart_suffix(Path("path/to/my.project.bom.cdx.json"), {".cdx.json"}, strict=True))
+        
+        # Edge cases in strict mode
+        self.assertTrue(is_valid_multipart_suffix(".config.json", {".json"}, strict=True))
+        self.assertTrue(is_valid_multipart_suffix(".config.json", {".config.json"}, strict=True))
+        self.assertTrue(is_valid_multipart_suffix(".config.json", {".config.json"}, strict=False))  # In non-strict mode, full suffix matches
+        
+        # Test that non-matching suffixes still fail in strict mode
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", {".xml"}, strict=True))
+        self.assertFalse(is_valid_multipart_suffix("my.project.bom.cdx.json", {".bom.cdx.json"}, strict=False))
+        
+        # Test regex in strict mode
+        self.assertTrue(is_valid_multipart_suffix("file.v123.tar.gz", {r"\.tar\.gz"}, strict=True))
+        self.assertTrue(is_valid_multipart_suffix("file.v123.tar.gz", {r".*\.tar\.gz"}, strict=True))
+        self.assertFalse(is_valid_multipart_suffix("file.v123.tar.gz", {r"^\.tar\.gz"}, strict=True))
+        
+        # Complex regex patterns in strict mode
+        self.assertTrue(is_valid_multipart_suffix("my.project.v2.cdx.json", {r"\.cdx\.json"}, strict=True))
+        self.assertTrue(is_valid_multipart_suffix("my.project.v2.cdx.json", {r"\.v\d+\.cdx\.json"}, strict=True))
+        self.assertFalse(is_valid_multipart_suffix("my.project.vA.cdx.json", {r"\.v\d+\.cdx\.json"}, strict=True))
+
 if __name__ == '__main__':
     unittest.main()
